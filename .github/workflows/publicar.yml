@@ -1,0 +1,51 @@
+name: Publicar sitio
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publicar.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: PDAW-Proyectos/pdaw-2026-proyfinal-g09
+          ref: ac6d2ad57fa0812dad42bba51dff5e028b493256
+          path: _sitio
+          persist-credentials: false
+      - name: Adaptar enlaces
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          archivo = Path('_sitio/index.html')
+          archivo.write_text(archivo.read_text().replace('/pdaw-2026-proyfinal-g09/', '/la-cochera-de-nidodo-web/'))
+          PY
+      - name: Copiar archivos al repositorio
+        run: |
+          mkdir publicado
+          tar -C _sitio --exclude=.git -cf - . | tar -C publicado -xf -
+          tar -C publicado -cf - . | tar -xf -
+          git config user.name 'Leandro Liverotti'
+          git config user.email 'leandroliverotti@gmail.com'
+          git add .nojekyll index.html css js img demo version-publicada.json
+          git diff --cached --quiet || git commit -m 'Publica presentación y demo web'
+          git push origin HEAD:main
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publicado
+      - name: Publicar
+        id: deployment
+        uses: actions/deploy-pages@v4
